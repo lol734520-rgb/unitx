@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>UnitX — Конвертер физических единиц</title>
+<style>
+  :root {
+    --bg:        #0a0a0f;
+    --surface:   #13131f;
+    --surface2:  #1c1c2e;
+    --border:    #2a2a40;
+    --accent:    #4f8ef7;
+    --accent2:   #7c3aed;
+    --gold:      #f59e0b;
+    --green:     #10b981;
+    --text:      #e2e8f0;
+    --muted:     #64748b;
+    --radius:    14px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ── Header ── */
+  header {
+    background: linear-gradient(135deg, #0f0f1a 0%, #1a1a2e 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    backdrop-filter: blur(12px);
+  }
+  .logo {
+    font-size: 1.5rem;
+    font-weight: 800;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    letter-spacing: -0.5px;
+  }
+  .logo span { color: var(--text); -webkit-text-fill-color: var(--text); font-weight: 300; font-size: 0.9rem; margin-left: 8px; }
+
+  /* ── Tabs ── */
+  .tabs {
+    display: flex;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab {
+    padding: 14px 20px;
+    cursor: pointer;
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: var(--muted);
+    white-space: nowrap;
+    border-bottom: 2px solid transparent;
+    transition: all 0.2s;
+    user-select: none;
+  }
+  .tab:hover { color: var(--text); background: rgba(255,255,255,0.04); }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  /* ── Main layout ── */
+  .main { flex: 1; display: flex; flex-direction: column; }
+  .pane { display: none; padding: 20px; max-width: 680px; width: 100%; margin: 0 auto; }
+  .pane.active { display: block; }
+
+  /* ── Category chips ── */
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 20px;
+  }
+  .chip {
+    padding: 7px 16px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--muted);
+    font-size: 0.82rem;
+    cursor: pointer;
+    transition: all 0.2s;
+    user-select: none;
+  }
+  .chip:hover { border-color: var(--accent); color: var(--text); }
+  .chip.active {
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border-color: transparent;
+    color: #fff;
+    font-weight: 600;
+  }
+
+  /* ── Converter card ── */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    margin-bottom: 16px;
+  }
+
+  /* ── Unit row ── */
+  .unit-row {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap: 10px;
+    align-items: center;
+    margin-bottom: 16px;
+  }
+  .unit-select {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--text);
+    padding: 10px 12px;
+    font-size: 0.9rem;
+    width: 100%;
+    cursor: pointer;
+    outline: none;
+    transition: border-color 0.2s;
+    appearance: none;
+    -webkit-appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='%2364748b'%3E%3Cpath d='M7 10l5 5 5-5z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+    padding-right: 30px;
+  }
+  .unit-select:focus { border-color: var(--accent); }
+
+  .swap-btn {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--accent);
+    cursor: pointer;
+    font-size: 1.2rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+    flex-shrink: 0;
+  }
+  .swap-btn:hover { background: var(--accent); color: #fff; transform: rotate(180deg); }
+
+  /* ── Input ── */
+  .input-wrap { position: relative; margin-bottom: 16px; }
+  .input-wrap input {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--text);
+    padding: 14px 16px;
+    font-size: 1.2rem;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .input-wrap input:focus { border-color: var(--accent); }
+  .input-wrap input::placeholder { color: var(--muted); }
+
+  /* ── Result ── */
+  .result-card {
+    background: linear-gradient(135deg, #0d1b3e 0%, #1a0a2e 100%);
+    border: 1px solid rgba(79,142,247,0.3);
+    border-radius: var(--radius);
+    padding: 20px;
+    text-align: center;
+    margin-bottom: 16px;
+  }
+  .result-value {
+    font-size: 2rem;
+    font-weight: 700;
+    color: var(--accent);
+    line-height: 1.2;
+    word-break: break-all;
+  }
+  .result-unit {
+    font-size: 1rem;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+  .result-sci {
+    font-size: 1.3rem;
+    color: var(--gold);
+    margin-top: 10px;
+    font-weight: 600;
+  }
+  .result-sci sup { font-size: 0.75em; }
+
+  /* ── Hints ── */
+  .hints {
+    background: rgba(16,185,129,0.07);
+    border: 1px solid rgba(16,185,129,0.2);
+    border-radius: 10px;
+    padding: 12px 16px;
+    font-size: 0.8rem;
+    color: var(--green);
+    line-height: 1.8;
+  }
+  .hints sup { font-size: 0.7em; }
+
+  /* ── SI Table ── */
+  .si-controls {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  @media (max-width: 480px) { .si-controls { grid-template-columns: 1fr; } }
+
+  .si-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+  .si-table th {
+    background: var(--surface2);
+    color: var(--muted);
+    padding: 10px 8px;
+    text-align: center;
+    font-weight: 600;
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    position: sticky;
+    top: 0;
+  }
+  .si-table td {
+    padding: 10px 8px;
+    text-align: center;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+    vertical-align: middle;
+  }
+  .si-table tr:nth-child(even) td { background: rgba(255,255,255,0.02); }
+  .si-table tr:hover td { background: rgba(79,142,247,0.06); }
+  .si-prefix-name { color: var(--text); font-weight: 600; }
+  .si-prefix-sym  { color: var(--muted); font-size: 0.75rem; }
+  .si-sym-unit    { color: var(--accent); font-weight: 700; }
+  .si-power       { color: var(--gold); font-weight: 600; }
+  .si-power sup   { font-size: 0.7em; }
+  .si-value       { color: var(--green); font-weight: 500; }
+  .si-value sup   { font-size: 0.7em; }
+  .si-active-row td { background: rgba(79,142,247,0.12) !important; }
+
+  /* ── Table wrapper ── */
+  .table-wrap {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    overflow-x: auto;
+  }
+
+  /* ── About ── */
+  .about-hero {
+    text-align: center;
+    padding: 32px 20px;
+  }
+  .about-title {
+    font-size: 3rem;
+    font-weight: 900;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  .about-sub {
+    color: var(--muted);
+    margin-top: 8px;
+    font-size: 1rem;
+  }
+  .feature-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 12px;
+    margin-top: 24px;
+  }
+  .feature-item {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+    font-size: 0.85rem;
+    line-height: 1.6;
+  }
+  .feature-item .icon { font-size: 1.5rem; margin-bottom: 8px; display: block; }
+  .feature-item strong { color: var(--accent); display: block; margin-bottom: 4px; }
+
+  /* ── Label ── */
+  label {
+    display: block;
+    font-size: 0.75rem;
+    color: var(--muted);
+    margin-bottom: 6px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  /* ── Scrollable SI ── */
+  .si-scroll { max-height: 480px; overflow-y: auto; }
+  .si-scroll::-webkit-scrollbar { width: 4px; }
+  .si-scroll::-webkit-scrollbar-track { background: var(--surface); }
+  .si-scroll::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  /* ── Mobile ── */
+  @media (max-width: 600px) {
+    .pane { padding: 12px; }
+    .result-value { font-size: 1.5rem; }
+    .unit-row { grid-template-columns: 1fr auto 1fr; gap: 6px; }
+  }
+
+  /* ── Animate ── */
+  @keyframes fadeIn { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
+  .pane.active { animation: fadeIn 0.25s ease; }
+  .result-card { transition: all 0.3s ease; }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div class="logo">UnitX<span>конвертер единиц</span></div>
+  </div>
+  <div style="font-size:0.75rem;color:var(--muted)">offline · physics · SI</div>
+</header>
+
+<!-- Tabs -->
+<div class="tabs">
+  <div class="tab active" onclick="showPane('converter')">⚗️ Конвертер</div>
+  <div class="tab" onclick="showPane('si')">⚡ СИ Физика</div>
+  <div class="tab" onclick="showPane('about')">ℹ️ О программе</div>
+</div>
+
+<div class="main">
+
+  <!-- ══════════════════════════════════════════════════════ CONVERTER ══ -->
+  <div class="pane active" id="pane-converter">
+
+    <!-- Category chips -->
+    <div class="chips" id="chips"></div>
+
+    <!-- Converter card -->
+    <div class="card">
+      <div class="unit-row">
+        <div>
+          <label>Из</label>
+          <select class="unit-select" id="fromSel" onchange="convert()"></select>
+        </div>
+        <button class="swap-btn" onclick="swapUnits()" title="Поменять местами">⇄</button>
+        <div>
+          <label>В</label>
+          <select class="unit-select" id="toSel" onchange="convert()"></select>
+        </div>
+      </div>
+
+      <div class="input-wrap">
+        <input type="number" id="inputVal" placeholder="Введите значение…"
+               oninput="convert()" value="1" step="any">
+      </div>
+    </div>
+
+    <!-- Result -->
+    <div class="result-card" id="resultCard">
+      <div class="result-value" id="resultVal">—</div>
+      <div class="result-unit" id="resultUnit"></div>
+      <div class="result-sci"  id="resultSci"></div>
+    </div>
+
+    <!-- Hints -->
+    <div class="hints" id="hints"></div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════ SI ══ -->
+  <div class="pane" id="pane-si">
+    <div class="card">
+      <div class="si-controls">
+        <div>
+          <label>Значение</label>
+          <input type="number" id="siVal" value="1" step="any"
+                 style="width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:10px;color:var(--text);padding:10px 12px;font-size:1rem;outline:none;"
+                 oninput="buildSiTable()">
+        </div>
+        <div>
+          <label>Базовая единица (м, г, Дж…)</label>
+          <input type="text" id="siBase" value="м" maxlength="6"
+                 style="width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:10px;color:var(--text);padding:10px 12px;font-size:1rem;outline:none;"
+                 oninput="buildSiTable()">
+        </div>
+      </div>
+      <div>
+        <label>Исходная приставка</label>
+        <select id="siFromPrefix" class="unit-select" onchange="buildSiTable()"></select>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <div class="si-scroll">
+        <table class="si-table">
+          <thead>
+            <tr>
+              <th>Приставка</th>
+              <th>Символ</th>
+              <th>Степень</th>
+              <th>Значение</th>
+              <th>Научная нотация</th>
+            </tr>
+          </thead>
+          <tbody id="siTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════ ABOUT ══ -->
+  <div class="pane" id="pane-about">
+    <div class="about-hero">
+      <div class="about-title">UnitX</div>
+      <div class="about-sub">Физический конвертер единиц с научной нотацией 10<sup>n</sup></div>
+    </div>
+    <div class="feature-grid">
+      <div class="feature-item">
+        <span class="icon">📏</span>
+        <strong>10 категорий</strong>
+        Длина, Масса, Площадь, Объём, Давление, Энергия, Скорость, Мощность, Температура, Валюта
+      </div>
+      <div class="feature-item">
+        <span class="icon">⚡</span>
+        <strong>СИ-приставки</strong>
+        От Йотта (10<sup>24</sup>) до Йокто (10<sup>-24</sup>) — 21 приставка с таблицей
+      </div>
+      <div class="feature-item">
+        <span class="icon">🔬</span>
+        <strong>Научная нотация</strong>
+        1 нм = 1 × 10<sup>-9</sup> м. Отображается для каждого результата
+      </div>
+      <div class="feature-item">
+        <span class="icon">💰</span>
+        <strong>18 валют + крипто</strong>
+        USD, EUR, RUB, GBP, JPY, CNY… + BTC и ETH. Офлайн-режим
+      </div>
+      <div class="feature-item">
+        <span class="icon">📡</span>
+        <strong>Полностью офлайн</strong>
+        Никаких запросов к серверу. Работает без интернета
+      </div>
+      <div class="feature-item">
+        <span class="icon">📱</span>
+        <strong>Любое устройство</strong>
+        Адаптивный дизайн — телефон, планшет, компьютер
+      </div>
+    </div>
+    <div style="text-align:center;margin-top:32px;color:var(--muted);font-size:0.8rem;">
+      Версия 1.0 · 2024 · Сделано с ❤️
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ══════════════════════════════════════════════════════════════════
+//  DATA
+// ══════════════════════════════════════════════════════════════════
+
+const CATEGORIES = {
+  "Длина": [
+    ["ym","Йоктометр",1e-24],["zm","Зептометр",1e-21],["am","Аттометр",1e-18],
+    ["fm","Фемтометр",1e-15],["pm","Пикометр",1e-12],["Å","Ангстрем",1e-10],
+    ["nm","Нанометр",1e-9],["μm","Микрометр",1e-6],["mm","Миллиметр",1e-3],
+    ["cm","Сантиметр",1e-2],["dm","Дециметр",1e-1],["m","Метр",1],
+    ["km","Километр",1e3],["Mm","Мегаметр",1e6],
+    ["in","Дюйм",0.0254],["ft","Фут",0.3048],["yd","Ярд",0.9144],
+    ["mi","Миля",1609.344],["nmi","Морская миля",1852],
+    ["au","Астр. единица",1.496e11],["ly","Световой год",9.461e15],["pc","Парсек",3.086e16],
+  ],
+  "Масса": [
+    ["yg","Йоктограмм",1e-27],["zg","Зептограмм",1e-24],["ag","Аттограмм",1e-21],
+    ["fg","Фемтограмм",1e-18],["pg","Пикограмм",1e-15],["ng","Нанограмм",1e-12],
+    ["μg","Микрограмм",1e-9],["mg","Миллиграмм",1e-6],["g","Грамм",1e-3],
+    ["kg","Килограмм",1],["t","Тонна",1e3],["kt","Килотонна",1e6],
+    ["lb","Фунт",0.45359],["oz","Унция",0.028349],
+    ["ct","Карат",2e-4],["Da","Дальтон",1.661e-27],["u","А.е.м.",1.661e-27],
+  ],
+  "Площадь": [
+    ["nm²","нм²",1e-18],["μm²","мкм²",1e-12],["mm²","мм²",1e-6],
+    ["cm²","см²",1e-4],["dm²","дм²",1e-2],["m²","м²",1],
+    ["km²","км²",1e6],["ha","Гектар",1e4],["ac","Акр",4046.86],
+    ["in²","дюйм²",6.452e-4],["ft²","фут²",0.0929],["mi²","миля²",2.59e6],
+  ],
+  "Объём": [
+    ["μL","Микролитр",1e-9],["mL","Миллилитр",1e-6],["dL","Децилитр",1e-4],
+    ["L","Литр",1e-3],["m³","м³",1],["km³","км³",1e9],
+    ["in³","дюйм³",1.639e-5],["ft³","фут³",0.02832],
+    ["gal","Галлон (US)",3.785e-3],["cup","Чашка (US)",2.366e-4],
+    ["fl oz","Жидк. унция",2.957e-5],["bbl","Баррель",0.15899],
+  ],
+  "Давление": [
+    ["Pa","Паскаль",1],["hPa","Гектопаскаль",1e2],["kPa","Килопаскаль",1e3],
+    ["MPa","Мегапаскаль",1e6],["GPa","Гигапаскаль",1e9],["bar","Бар",1e5],
+    ["mbar","Миллибар",1e2],["atm","Атмосфера",101325],
+    ["mmHg","мм рт. ст.",133.322],["Torr","Торр",133.322],["psi","PSI",6894.76],
+  ],
+  "Энергия": [
+    ["eV","Электронвольт",1.602e-19],["keV","кэВ",1.602e-16],
+    ["MeV","МэВ",1.602e-13],["GeV","ГэВ",1.602e-10],["TeV","ТэВ",1.602e-7],
+    ["J","Джоуль",1],["kJ","Килоджоуль",1e3],["MJ","Мегаджоуль",1e6],
+    ["GJ","Гигаджоуль",1e9],["cal","Калория",4.184],["kcal","Килокалория",4184],
+    ["Wh","Вт·ч",3600],["kWh","кВт·ч",3.6e6],["BTU","BTU",1055.06],["erg","Эрг",1e-7],
+  ],
+  "Скорость": [
+    ["mm/s","мм/с",1e-3],["cm/s","см/с",1e-2],["m/s","м/с",1],
+    ["km/s","км/с",1e3],["km/h","км/ч",1/3.6],["mph","миль/ч",0.44704],
+    ["ft/s","фут/с",0.3048],["kn","Узел",0.51444],["Mach","Мах",340.29],
+    ["c","Скорость света",2.998e8],
+  ],
+  "Мощность": [
+    ["μW","Микроватт",1e-6],["mW","Милливатт",1e-3],["W","Ватт",1],
+    ["kW","Киловатт",1e3],["MW","Мегаватт",1e6],["GW","Гигаватт",1e9],
+    ["TW","Тераватт",1e12],["hp","Лошад. сила",745.7],
+  ],
+  "Температура": "special",
+  "Валюта": [
+    ["USD","Доллар США",1],["EUR","Евро",1.08],["RUB","Рос. рубль",0.011],
+    ["GBP","Фунт стерл.",1.27],["JPY","Иена",0.0067],["CNY","Юань",0.138],
+    ["CAD","Канад. доллар",0.74],["AUD","Австрал. доллар",0.65],
+    ["CHF","Швейц. франк",1.12],["KRW","Ю.кор. вона",0.00075],
+    ["INR","Индийская рупия",0.012],["BRL","Бразильский реал",0.20],
+    ["MXN","Мекс. песо",0.058],["TRY","Турецкая лира",0.030],
+    ["SAR","Саудов. риял",0.267],["AED","Дирхам ОАЭ",0.272],
+    ["BTC","Биткоин",95000],["ETH","Эфириум",3200],
+  ],
+};
+
+const TEMP_UNITS = [
+  ["°C","Цельсий"],["°F","Фаренгейт"],["K","Кельвин"],
+  ["°R","Ранкин"],["°N","Ньютон"],["°Ré","Реомюр"],["°De","Делиль"],
+];
+
+const SI_PREFIXES = [
+  ["Y","Йотта",24,1e24],["Z","Зетта",21,1e21],["E","Экса",18,1e18],
+  ["P","Пета",15,1e15],["T","Тера",12,1e12],["G","Гига",9,1e9],
+  ["M","Мега",6,1e6],["k","Кило",3,1e3],["h","Гекто",2,1e2],
+  ["da","Дека",1,1e1],["","—",0,1],["d","Деци",-1,1e-1],
+  ["c","Санти",-2,1e-2],["m","Милли",-3,1e-3],["μ","Микро",-6,1e-6],
+  ["n","Нано",-9,1e-9],["p","Пико",-12,1e-12],["f","Фемто",-15,1e-15],
+  ["a","Атто",-18,1e-18],["z","Зепто",-21,1e-21],["y","Йокто",-24,1e-24],
+];
+
+const CAT_ORDER = Object.keys(CATEGORIES);
+let currentCat = "Длина";
+
+// ══════════════════════════════════════════════════════════════════
+//  SCIENTIFIC NOTATION
+// ══════════════════════════════════════════════════════════════════
+
+function toSci(v) {
+  if (v === 0) return "0";
+  const sign = v < 0 ? "−" : "";
+  v = Math.abs(v);
+  const exp  = Math.floor(Math.log10(v));
+  const man  = v / Math.pow(10, exp);
+  let ms = parseFloat(man.toPrecision(5)).toString();
+  if (exp === 0) return sign + ms;
+  return `${sign}${ms} × 10<sup>${exp}</sup>`;
+}
+
+function toHuman(v) {
+  if (v === 0) return "0";
+  const a = Math.abs(v);
+  if (a >= 1e12 || (a < 1e-6 && a > 0)) return v.toExponential(4);
+  if (a >= 1000) return v.toLocaleString("ru", {maximumSignificantDigits: 7});
+  return parseFloat(v.toPrecision(8)).toString();
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  TEMPERATURE
+// ══════════════════════════════════════════════════════════════════
+
+function toKelvin(v, u) {
+  if (u === "°C")  return v + 273.15;
+  if (u === "°F")  return (v + 459.67) * 5/9;
+  if (u === "K")   return v;
+  if (u === "°R")  return v * 5/9;
+  if (u === "°N")  return v * 100/33 + 273.15;
+  if (u === "°Ré") return v * 5/4 + 273.15;
+  if (u === "°De") return 373.15 - v * 2/3;
+  return v;
+}
+function fromKelvin(k, u) {
+  if (u === "°C")  return k - 273.15;
+  if (u === "°F")  return k * 9/5 - 459.67;
+  if (u === "K")   return k;
+  if (u === "°R")  return k * 9/5;
+  if (u === "°N")  return (k - 273.15) * 33/100;
+  if (u === "°Ré") return (k - 273.15) * 4/5;
+  if (u === "°De") return (373.15 - k) * 3/2;
+  return k;
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  UI INIT
+// ══════════════════════════════════════════════════════════════════
+
+function buildChips() {
+  const el = document.getElementById("chips");
+  el.innerHTML = "";
+  CAT_ORDER.forEach(cat => {
+    const d = document.createElement("div");
+    d.className = "chip" + (cat === currentCat ? " active" : "");
+    d.textContent = cat;
+    d.onclick = () => selectCategory(cat);
+    el.appendChild(d);
+  });
+}
+
+function selectCategory(cat) {
+  currentCat = cat;
+  buildChips();
+  populateSelects();
+  convert();
+}
+
+function getUnits() {
+  if (currentCat === "Температура") return TEMP_UNITS;
+  return CATEGORIES[currentCat];
+}
+
+function populateSelects() {
+  const units = getUnits();
+  const from  = document.getElementById("fromSel");
+  const to    = document.getElementById("toSel");
+  from.innerHTML = "";
+  to.innerHTML   = "";
+
+  units.forEach(([sym, name]) => {
+    const label = `${sym}  —  ${name}`;
+    from.add(new Option(label, sym));
+    to.add(new Option(label, sym));
+  });
+
+  // default: first & second
+  from.selectedIndex = 0;
+  to.selectedIndex   = units.length > 1 ? 1 : 0;
+}
+
+function swapUnits() {
+  const f = document.getElementById("fromSel");
+  const t = document.getElementById("toSel");
+  [f.value, t.value] = [t.value, f.value];
+  convert();
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  CONVERT
+// ══════════════════════════════════════════════════════════════════
+
+function convert() {
+  const rawInput = document.getElementById("inputVal").value;
+  const fromSym  = document.getElementById("fromSel").value;
+  const toSym    = document.getElementById("toSel").value;
+
+  const valEl    = document.getElementById("resultVal");
+  const unitEl   = document.getElementById("resultUnit");
+  const sciEl    = document.getElementById("resultSci");
+  const hintsEl  = document.getElementById("hints");
+
+  if (rawInput === "" || rawInput === null) {
+    valEl.innerHTML = "—"; unitEl.textContent = ""; sciEl.innerHTML = ""; hintsEl.innerHTML = "";
+    return;
+  }
+  const input = parseFloat(rawInput);
+  if (isNaN(input)) {
+    valEl.textContent = "Ошибка"; return;
+  }
+
+  let result;
+  try {
+    if (currentCat === "Температура") {
+      result = fromKelvin(toKelvin(input, fromSym), toSym);
+    } else if (currentCat === "Валюта") {
+      const units = CATEGORIES["Валюта"];
+      const fr = units.find(u => u[0] === fromSym)[2];
+      const to = units.find(u => u[0] === toSym)[2];
+      result = input * fr / to;
+    } else {
+      const units = CATEGORIES[currentCat];
+      const fr = units.find(u => u[0] === fromSym)[2];
+      const to = units.find(u => u[0] === toSym)[2];
+      result = input * fr / to;
+    }
+  } catch(e) {
+    valEl.textContent = "Ошибка"; return;
+  }
+
+  valEl.innerHTML = toHuman(result);
+  unitEl.textContent = toSym;
+  sciEl.innerHTML = toSci(result);
+
+  // Hints
+  if (currentCat !== "Температура" && currentCat !== "Валюта") {
+    const units = CATEGORIES[currentCat];
+    const frFac = units.find(u => u[0] === fromSym)?.[2];
+    const toFac = units.find(u => u[0] === toSym)?.[2];
+    hintsEl.innerHTML =
+      `1 ${fromSym} = ${toSci(frFac)} (база СИ)<br>` +
+      `1 ${toSym} = ${toSci(toFac)} (база СИ)`;
+  } else {
+    hintsEl.innerHTML = "";
+  }
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  SI TABLE
+// ══════════════════════════════════════════════════════════════════
+
+function buildSiPrefixSelect() {
+  const sel = document.getElementById("siFromPrefix");
+  sel.innerHTML = "";
+  SI_PREFIXES.forEach(([sym, name, exp, fac]) => {
+    const label = `${sym || "—"}  ${name}  (10${exp >= 0 ? exp : exp})`;
+    const opt = new Option(label, sym);
+    sel.add(opt);
+  });
+  // default: no prefix (index 10 = "")
+  sel.selectedIndex = 10;
+}
+
+function buildSiTable() {
+  const rawVal  = parseFloat(document.getElementById("siVal").value) || 1;
+  const base    = document.getElementById("siBase").value.trim() || "м";
+  const fromSym = document.getElementById("siFromPrefix").value;
+  const fromFac = SI_PREFIXES.find(p => p[0] === fromSym)?.[3] ?? 1;
+  const baseVal = rawVal * fromFac;
+
+  const tbody = document.getElementById("siTableBody");
+  tbody.innerHTML = "";
+
+  SI_PREFIXES.forEach(([sym, name, exp, fac]) => {
+    const converted = baseVal / fac;
+    const tr = document.createElement("tr");
+    if (sym === fromSym) tr.className = "si-active-row";
+
+    const expHtml = `10<sup>${exp}</sup>`;
+    const sciHtml = toSci(converted);
+
+    tr.innerHTML = `
+      <td>
+        <div class="si-prefix-name">${name}</div>
+        <div class="si-prefix-sym">${sym || "—"}</div>
+      </td>
+      <td class="si-sym-unit">${sym}${base}</td>
+      <td class="si-power">${expHtml}</td>
+      <td class="si-value">${toHuman(converted)}</td>
+      <td class="si-value">${sciHtml}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  TABS
+// ══════════════════════════════════════════════════════════════════
+
+function showPane(id) {
+  document.querySelectorAll(".pane").forEach(p => p.classList.remove("active"));
+  document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+  document.getElementById("pane-" + id).classList.add("active");
+  event.target.classList.add("active");
+}
+
+// ══════════════════════════════════════════════════════════════════
+//  INIT
+// ══════════════════════════════════════════════════════════════════
+
+buildChips();
+populateSelects();
+convert();
+buildSiPrefixSelect();
+buildSiTable();
+</script>
+</body>
+</html>
